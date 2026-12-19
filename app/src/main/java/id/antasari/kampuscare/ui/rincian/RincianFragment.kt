@@ -1,60 +1,134 @@
 package id.antasari.kampuscare.ui.rincian
 
 import android.os.Bundle
-import androidx.fragment.app.Fragment
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
+import androidx.core.os.bundleOf
+import androidx.fragment.app.Fragment
+import androidx.fragment.app.activityViewModels
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.snackbar.Snackbar
 import id.antasari.kampuscare.R
+import id.antasari.kampuscare.data.entity.CatatanEntity
+import id.antasari.kampuscare.databinding.FragmentRincianBinding
+import id.antasari.kampuscare.ui.form.FormActivity
+import id.antasari.kampuscare.util.FormatWaktu
+import id.antasari.kampuscare.viewmodel.CatatanViewModel
 
-// TODO: Rename parameter arguments, choose names that match
-// the fragment initialization parameters, e.g. ARG_ITEM_NUMBER
-private const val ARG_PARAM1 = "param1"
-private const val ARG_PARAM2 = "param2"
-
-/**
- * A simple [Fragment] subclass.
- * Use the [RincianFragment.newInstance] factory method to
- * create an instance of this fragment.
- */
 class RincianFragment : Fragment() {
-    // TODO: Rename and change types of parameters
-    private var param1: String? = null
-    private var param2: String? = null
+
+    private var _binding: FragmentRincianBinding? = null
+    private val binding get() = _binding!!
+
+    private val viewModel: CatatanViewModel by activityViewModels()
+
+    private var idCatatan = ID_TIDAK_VALID
+    private var catatanSaatIni: CatatanEntity? = null
+    private var sedangMenghapus = false
+    private var sudahKeluar = false
+    private var dialogHapus: AlertDialog? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        arguments?.let {
-            param1 = it.getString(ARG_PARAM1)
-            param2 = it.getString(ARG_PARAM2)
-        }
+        idCatatan = arguments?.getLong(ARG_ID, ID_TIDAK_VALID) ?: ID_TIDAK_VALID
+        sedangMenghapus = savedInstanceState?.getBoolean(STATE_MENGHAPUS) ?: false
     }
 
     override fun onCreateView(
-        inflater: LayoutInflater, container: ViewGroup?,
+        inflater: LayoutInflater,
+        container: ViewGroup?,
         savedInstanceState: Bundle?
-    ): View? {
-        // Inflate the layout for this fragment
-        return inflater.inflate(R.layout.fragment_rincian, container, false)
+    ): View {
+        _binding = FragmentRincianBinding.inflate(inflater, container, false)
+        return binding.root
+    }
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+
+        binding.toolbar.setNavigationOnClickListener {
+            requireActivity().onBackPressedDispatcher.onBackPressed()
+        }
+        // Hanya mengirim ID; FormActivity membaca data terbaru dari database
+        binding.btnUbah.setOnClickListener {
+            startActivity(FormActivity.intentUbah(requireContext(), idCatatan))
+        }
+        binding.btnHapus.setOnClickListener { tampilkanKonfirmasiHapus() }
+
+        viewModel.catatan(idCatatan).observe(viewLifecycleOwner) { catatan ->
+            if (catatan == null) {
+                // Saat proses hapus, keluar ditangani hasilHapus
+                if (!sedangMenghapus && !sudahKeluar) {
+                    sudahKeluar = true
+                    Toast.makeText(requireContext(), R.string.pesan_tidak_ditemukan, Toast.LENGTH_LONG).show()
+                    keluar()
+                }
+            } else {
+                catatanSaatIni = catatan
+                tampilkan(catatan)
+            }
+        }
+
+        viewModel.hasilHapus.observe(viewLifecycleOwner) { peristiwa ->
+            val berhasil = peristiwa?.ambilJikaBelum() ?: return@observe
+            if (berhasil) {
+                sudahKeluar = true
+                Toast.makeText(requireContext(), R.string.pesan_dihapus, Toast.LENGTH_SHORT).show()
+                keluar()
+            } else {
+                sedangMenghapus = false
+                Snackbar.make(binding.root, R.string.pesan_gagal_hapus, Snackbar.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    private fun tampilkan(c: CatatanEntity) {
+        binding.tvJudul.text = c.judul
+        binding.tvKategori.text = c.kategori
+        binding.tvLokasi.text = c.lokasi
+        binding.tvWaktu.text = FormatWaktu.format(c.waktuDibuat)
+        binding.tvDeskripsi.text = c.deskripsi
+    }
+
+    private fun tampilkanKonfirmasiHapus() {
+        val catatan = catatanSaatIni ?: return
+        dialogHapus = MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.hapus_judul)
+            .setMessage(getString(R.string.hapus_pesan, catatan.judul))
+            .setNegativeButton(R.string.aksi_batal, null) // Batal: data tetap
+            .setPositiveButton(R.string.aksi_hapus) { _, _ ->
+                sedangMenghapus = true
+                viewModel.hapus(catatan.id)
+            }
+            .show()
+    }
+
+    private fun keluar() {
+        if (isAdded) parentFragmentManager.popBackStack()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(STATE_MENGHAPUS, sedangMenghapus)
+    }
+
+    override fun onDestroyView() {
+        dialogHapus?.dismiss()
+        dialogHapus = null
+        super.onDestroyView()
+        _binding = null
     }
 
     companion object {
-        /**
-         * Use this factory method to create a new instance of
-         * this fragment using the provided parameters.
-         *
-         * @param param1 Parameter 1.
-         * @param param2 Parameter 2.
-         * @return A new instance of fragment RincianFragment.
-         */
-        // TODO: Rename and change types and number of parameters
-        @JvmStatic
-        fun newInstance(param1: String, param2: String) =
-            RincianFragment().apply {
-                arguments = Bundle().apply {
-                    putString(ARG_PARAM1, param1)
-                    putString(ARG_PARAM2, param2)
-                }
-            }
+        private const val ARG_ID = "arg_id"
+        private const val STATE_MENGHAPUS = "state_menghapus"
+        private const val ID_TIDAK_VALID = -1L
+
+        fun baru(id: Long) = RincianFragment().apply {
+            arguments = bundleOf(ARG_ID to id)
+        }
     }
 }

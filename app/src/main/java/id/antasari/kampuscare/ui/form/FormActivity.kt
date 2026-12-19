@@ -1,149 +1,190 @@
-
 package id.antasari.kampuscare.ui.form
 
-import android.app.Activity
+import android.content.Context
+import android.content.Intent
 import android.os.Bundle
+import android.util.Log
+import android.view.View
 import android.widget.ArrayAdapter
-import android.widget.Button
-import android.widget.EditText
-import android.widget.Spinner
 import android.widget.Toast
+import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.lifecycleScope
+import com.google.android.material.snackbar.Snackbar
 import id.antasari.kampuscare.R
+import id.antasari.kampuscare.data.repository.BidangForm
+import id.antasari.kampuscare.data.repository.HasilSimpan
+import id.antasari.kampuscare.data.repository.InputCatatan
+import id.antasari.kampuscare.data.repository.ValidasiCatatan
+import id.antasari.kampuscare.databinding.ActivityFormBinding
+import id.antasari.kampuscare.util.aktifkanEdgeToEdgeTerang
+import id.antasari.kampuscare.viewmodel.CatatanViewModel
+import kotlinx.coroutines.launch
 
+/** Formulir tambah/ubah. Mode ubah menerima ID melalui explicit Intent, data dibaca dari database. */
 class FormActivity : AppCompatActivity() {
 
-    private lateinit var etJudul: EditText
-    private lateinit var spKategori: Spinner
-    private lateinit var etLokasi: EditText
-    private lateinit var etDeskripsi: EditText
-    private lateinit var btnSimpan: Button
+    private lateinit var binding: ActivityFormBinding
+    private val viewModel: CatatanViewModel by viewModels()
 
-    companion object {
-        const val EXTRA_ID = "extra_id"
-        const val EXTRA_JUDUL = "extra_judul"
-        const val EXTRA_KATEGORI = "extra_kategori"
-        const val EXTRA_LOKASI = "extra_lokasi"
-        const val EXTRA_DESKRIPSI = "extra_deskripsi"
+    private var idCatatan = ID_BARU
+    private var formSudahTerisi = false
+
+    // Indeks 0 = petunjuk "Pilih kategori" (bukan kategori valid)
+    private val daftarPilihan by lazy {
+        listOf(getString(R.string.pilih_kategori)) + ValidasiCatatan.KATEGORI
     }
-
-    private val daftarKategori = listOf(
-        "Pilih Kategori",
-        "Elektronik",
-        "Ruang Kelas",
-        "Kebersihan",
-        "Toilet",
-        "Fasilitas Umum",
-        "Lainnya"
-    )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_form)
+        catat("onCreate (dipulihkan=${savedInstanceState != null})")
+        aktifkanEdgeToEdgeTerang()
+        binding = ActivityFormBinding.inflate(layoutInflater)
+        setContentView(binding.root)
 
-        // Menghubungkan komponen XML
-        etJudul = findViewById(R.id.etJudul)
-        spKategori = findViewById(R.id.spKategori)
-        etLokasi = findViewById(R.id.etLokasi)
-        etDeskripsi = findViewById(R.id.etDeskripsi)
-        btnSimpan = findViewById(R.id.btnSimpan)
+        // Jaga field dan tombol tetap terjangkau saat keyboard terbuka
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { v, insets ->
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or
+                        WindowInsetsCompat.Type.displayCutout() or
+                        WindowInsetsCompat.Type.ime()
+            )
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            insets
+        }
 
-        // Mengatur pilihan kategori
-        val adapter = ArrayAdapter(
-            this,
-            android.R.layout.simple_spinner_item,
-            daftarKategori
+        idCatatan = intent.getLongExtra(EXTRA_ID, ID_BARU)
+        formSudahTerisi = savedInstanceState?.getBoolean(STATE_TERISI) ?: false
+
+        binding.toolbar.setNavigationOnClickListener { finish() }
+        binding.toolbar.setTitle(
+            if (idCatatan == ID_BARU) R.string.form_judul_tambah else R.string.form_judul_ubah
         )
 
-        adapter.setDropDownViewResource(
-            android.R.layout.simple_spinner_dropdown_item
-        )
+        binding.spKategori.adapter = ArrayAdapter(
+            this, android.R.layout.simple_spinner_item, daftarPilihan
+        ).also { it.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
 
-        spKategori.adapter = adapter
+        binding.btnSimpan.setOnClickListener { kirimFormulir() }
 
-        // Memeriksa apakah formulir digunakan untuk mengubah data
-        isiDataJikaEdit()
+        viewModel.sedangMenyimpan.observe(this) { aturModeMenyimpan(it) }
+        viewModel.hasilSimpan.observe(this) { peristiwa ->
+            peristiwa?.ambilJikaBelum()?.let(::tanganiHasil)
+        }
 
-        // Tombol simpan
-        btnSimpan.setOnClickListener {
-            simpanFormulir()
+        // Prefill hanya sekali; setelah rotasi input pengguna tidak boleh tertimpa data awal
+        if (idCatatan != ID_BARU && !formSudahTerisi) {
+            lifecycleScope.launch { muatDataUbah() }
         }
     }
 
-    private fun isiDataJikaEdit() {
+    private suspend fun muatDataUbah() {
+        val catatan = viewModel.ambil(idCatatan)
+        if (catatan == null) {
+            // ID tidak ditemukan: pesan aman, tidak membuat record pengganti
+            Toast.makeText(this, R.string.pesan_tidak_ditemukan, Toast.LENGTH_LONG).show()
+            setResult(RESULT_CANCELED)
+            finish()
+            return
+        }
+        if (formSudahTerisi) return
 
-        val judul = intent.getStringExtra(EXTRA_JUDUL)
-        val kategori = intent.getStringExtra(EXTRA_KATEGORI)
-        val lokasi = intent.getStringExtra(EXTRA_LOKASI)
-        val deskripsi = intent.getStringExtra(EXTRA_DESKRIPSI)
+        binding.etJudul.setText(catatan.judul)
+        binding.etLokasi.setText(catatan.lokasi)
+        binding.etDeskripsi.setText(catatan.deskripsi)
+        val posisi = ValidasiCatatan.KATEGORI.indexOf(catatan.kategori)
+        binding.spKategori.setSelection(if (posisi >= 0) posisi + 1 else 0)
+        formSudahTerisi = true
+    }
 
-        // Jika data lama tersedia, tampilkan pada formulir
-        if (judul != null) {
-            etJudul.setText(judul)
-            etLokasi.setText(lokasi ?: "")
-            etDeskripsi.setText(deskripsi ?: "")
+    private fun kirimFormulir() {
+        bersihkanGalat()
+        val posisi = binding.spKategori.selectedItemPosition
+        val input = InputCatatan(
+            judul = binding.etJudul.text?.toString().orEmpty(),
+            kategori = if (posisi <= 0) "" else daftarPilihan[posisi],
+            lokasi = binding.etLokasi.text?.toString().orEmpty(),
+            deskripsi = binding.etDeskripsi.text?.toString().orEmpty()
+        )
+        // Proses simpan dikerjakan ViewModel -> Repository -> DAO
+        viewModel.simpan(idCatatan, input)
+    }
 
-            val posisi = daftarKategori.indexOf(kategori)
-            if (posisi >= 0) {
-                spKategori.setSelection(posisi)
+    private fun tanganiHasil(hasil: HasilSimpan) {
+        when (hasil) {
+            is HasilSimpan.Berhasil -> {
+                val pesan = if (idCatatan == ID_BARU) R.string.pesan_tersimpan else R.string.pesan_diubah
+                Toast.makeText(this, pesan, Toast.LENGTH_SHORT).show()
+                setResult(RESULT_OK, Intent().putExtra(EXTRA_ID, hasil.id))
+                finish()
             }
-
-            btnSimpan.text = "Simpan Perubahan"
+            is HasilSimpan.TidakValid -> tampilkanGalat(hasil.galat)
+            HasilSimpan.TidakDitemukan -> {
+                Toast.makeText(this, R.string.pesan_tidak_ditemukan, Toast.LENGTH_LONG).show()
+                setResult(RESULT_CANCELED)
+                finish()
+            }
+            is HasilSimpan.Gagal ->
+                Snackbar.make(binding.root, R.string.pesan_gagal_simpan, Snackbar.LENGTH_LONG).show()
         }
     }
 
-    private fun simpanFormulir() {
+    /** Menampilkan pesan perbaikan tanpa mengosongkan input yang sudah diketik. */
+    private fun tampilkanGalat(galat: Map<BidangForm, String>) {
+        binding.tilJudul.error = galat[BidangForm.JUDUL]
+        binding.tilLokasi.error = galat[BidangForm.LOKASI]
+        binding.tilDeskripsi.error = galat[BidangForm.DESKRIPSI]
 
-        val judul = etJudul.text.toString().trim()
-        val kategori = spKategori.selectedItem.toString()
-        val lokasi = etLokasi.text.toString().trim()
-        val deskripsi = etDeskripsi.text.toString().trim()
+        val galatKategori = galat[BidangForm.KATEGORI]
+        binding.tvErrorKategori.text = galatKategori
+        binding.tvErrorKategori.visibility = if (galatKategori != null) View.VISIBLE else View.GONE
 
-        // Validasi input
-        if (judul.isEmpty()) {
-            etJudul.error = "Judul laporan harus diisi"
-            etJudul.requestFocus()
-            return
+        when {
+            BidangForm.JUDUL in galat -> binding.etJudul.requestFocus()
+            BidangForm.KATEGORI in galat -> binding.spKategori.requestFocus()
+            BidangForm.LOKASI in galat -> binding.etLokasi.requestFocus()
+            BidangForm.DESKRIPSI in galat -> binding.etDeskripsi.requestFocus()
         }
+    }
 
-        if (kategori == "Pilih Kategori") {
-            Toast.makeText(
-                this,
-                "Silakan pilih kategori fasilitas",
-                Toast.LENGTH_SHORT
-            ).show()
-            return
-        }
+    private fun bersihkanGalat() {
+        binding.tilJudul.error = null
+        binding.tilLokasi.error = null
+        binding.tilDeskripsi.error = null
+        binding.tvErrorKategori.visibility = View.GONE
+    }
 
-        if (lokasi.isEmpty()) {
-            etLokasi.error = "Lokasi harus diisi"
-            etLokasi.requestFocus()
-            return
-        }
+    private fun aturModeMenyimpan(menyimpan: Boolean) {
+        binding.btnSimpan.isEnabled = !menyimpan
+        binding.btnSimpan.setText(if (menyimpan) R.string.sedang_menyimpan else R.string.aksi_simpan)
+        binding.progressSimpan.visibility = if (menyimpan) View.VISIBLE else View.INVISIBLE
+    }
 
-        if (deskripsi.isEmpty()) {
-            etDeskripsi.error = "Deskripsi harus diisi"
-            etDeskripsi.requestFocus()
-            return
-        }
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(STATE_TERISI, formSudahTerisi)
+    }
 
-        // Mengembalikan data formulir ke halaman pemanggil
-        val hasil = intent.apply {
-            putExtra(EXTRA_ID, intent.getLongExtra(EXTRA_ID, -1L))
-            putExtra(EXTRA_JUDUL, judul)
-            putExtra(EXTRA_KATEGORI, kategori)
-            putExtra(EXTRA_LOKASI, lokasi)
-            putExtra(EXTRA_DESKRIPSI, deskripsi)
-        }
+    // ---- Pengamatan lifecycle (Praktikum 02) ----
+    private fun catat(peristiwa: String) = Log.d(TAG, "FormActivity.$peristiwa")
 
-        setResult(Activity.RESULT_OK, hasil)
+    override fun onStart() { super.onStart(); catat("onStart") }
+    override fun onResume() { super.onResume(); catat("onResume") }
+    override fun onPause() { catat("onPause"); super.onPause() }
+    override fun onStop() { catat("onStop"); super.onStop() }
+    override fun onDestroy() { catat("onDestroy (isChangingConfigurations=$isChangingConfigurations)"); super.onDestroy() }
 
-        Toast.makeText(
-            this,
-            "Data formulir berhasil divalidasi",
-            Toast.LENGTH_SHORT
-        ).show()
+    companion object {
+        const val EXTRA_ID = "extra_id"
+        const val ID_BARU = -1L
+        private const val STATE_TERISI = "state_form_terisi"
+        private const val TAG = "KampusCareLifecycle"
 
-        finish()
+        fun intentTambah(context: Context) = Intent(context, FormActivity::class.java)
+
+        fun intentUbah(context: Context, id: Long) =
+            Intent(context, FormActivity::class.java).putExtra(EXTRA_ID, id)
     }
 }

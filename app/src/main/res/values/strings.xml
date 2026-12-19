@@ -1,5 +1,80 @@
 <resources>
     <string name="app_name">KampusCare</string>
-    <!-- TODO: Remove or change this placeholder text -->
-    <string name="hello_blank_fragment">Hello blank fragment</string>
+    <string name="tagline">Catat dan kelola temuan fasilitas kampus langsung di perangkat Anda, seperti lampu padam, kursi rusak, atau jaringan bermasalah.</string>
+
+    <!-- Navigasi -->
+    <string name="nav_beranda">Beranda</string>
+    <string name="nav_daftar">Daftar</string>
+    <string name="nav_pengaturan">Pengaturan</string>
+    <string name="aksi_kembali">Kembali</string>
+
+    <!-- Beranda -->
+    <string name="beranda_label_jumlah">Catatan tersimpan</string>
+    <string name="beranda_status_kosong">Belum ada catatan. Mulai dengan mencatat temuan pertama Anda.</string>
+    <string name="beranda_status_ada">Tersimpan di database perangkat ini.</string>
+    <string name="aksi_tambah">Tambah Catatan</string>
+
+    <!-- Daftar -->
+    <string name="judul_daftar">Daftar Catatan</string>
+    <string name="kosong_judul">Belum ada catatan</string>
+    <string name="kosong_petunjuk">Catat temuan fasilitas pertama Anda. Catatan akan tersimpan di perangkat.</string>
+    <string name="aksi_buat_pertama">Buat Catatan Pertama</string>
+    <string name="memuat">Memuat catatan…</string>
+    <string name="gagal_judul">Catatan gagal dimuat</string>
+    <string name="gagal_petunjuk">Terjadi masalah saat membaca database. Coba lagi.</string>
+    <string name="aksi_coba_lagi">Coba Lagi</string>
+
+    <!-- Rincian -->
+    <string name="rincian_judul">Rincian Catatan</string>
+    <string name="rincian_tersimpan">Tersimpan di perangkat</string>
+    <string name="label_lokasi">Lokasi</string>
+    <string name="label_deskripsi">Deskripsi</string>
+    <string name="label_dibuat">Dibuat</string>
+    <string name="aksi_ubah">Ubah</string>
+    <string name="aksi_hapus">Hapus</string>
+    <string name="aksi_batal">Batal</string>
+    <string name="hapus_judul">Hapus catatan ini?</string>
+    <string name="hapus_pesan">Catatan \"%1$s\" akan dihapus permanen dari perangkat.</string>
+
+    <!-- Formulir -->
+    <string name="form_judul_tambah">Tambah Catatan</string>
+    <string name="form_judul_ubah">Ubah Catatan</string>
+    <string name="form_label_judul">Judul (wajib)</string>
+    <string name="form_bantuan_judul">5–100 karakter</string>
+    <string name="form_label_kategori">Kategori (wajib)</string>
+    <string name="form_label_lokasi">Lokasi (wajib)</string>
+    <string name="form_bantuan_lokasi">3–80 karakter, contoh: Gedung A lantai 2</string>
+    <string name="form_label_deskripsi">Deskripsi (wajib)</string>
+    <string name="form_bantuan_deskripsi">20–500 karakter</string>
+    <string name="pilih_kategori">Pilih kategori</string>
+    <string name="aksi_simpan">Simpan ke Perangkat</string>
+    <string name="sedang_menyimpan">Menyimpan…</string>
+
+    <!-- Umpan balik -->
+    <string name="pesan_tersimpan">Catatan tersimpan di perangkat</string>
+    <string name="pesan_diubah">Perubahan tersimpan di perangkat</string>
+    <string name="pesan_dihapus">Catatan dihapus</string>
+    <string name="pesan_tidak_ditemukan">Catatan tidak ditemukan. Mungkin sudah dihapus.</string>
+    <string name="pesan_gagal_simpan">Gagal menyimpan catatan. Coba lagi.</string>
+    <string name="pesan_gagal_hapus">Gagal menghapus catatan. Coba lagi.</string>
+    <string name="pesan_urutan_tersimpan">Urutan daftar disimpan</string>
+
+    <!-- Pengaturan -->
+    <string name="pengaturan_judul">Pengaturan</string>
+    <string name="pengaturan_urutan">Urutan daftar catatan</string>
+    <string name="urutan_terbaru">Terbaru lebih dulu</string>
+    <string name="urutan_terlama">Terlama lebih dulu</string>
+    <string name="pengaturan_pengembang">Identitas pengembang</string>
+    <string name="label_nama">Nama</string>
+    <string name="label_nim">NIM</string>
+    <string name="label_kelas">Kelas</string>
+    <!-- TODO: ganti dengan identitas Anda sebelum dikumpulkan -->
+    <string name="dev_nama">Ghini Righida Syaika</string>
+    <string name="dev_nim">240104040153</string>
+    <string name="dev_kelas">TI24A</string>
+
+    <!-- Deskripsi aksesibilitas ikon -->
+    <string name="cd_ikon_tambah">Tambah catatan baru</string>
+    <string name="cd_ikon_catatan">Ikon catatan</string>
+    <string name="cd_ikon_tersimpan">Status penyimpanan</string>
 </resources>

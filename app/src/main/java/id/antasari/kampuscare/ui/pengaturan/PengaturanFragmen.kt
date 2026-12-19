@@ -1,60 +1,57 @@
 package id.antasari.kampuscare.ui.pengaturan
 
 import android.os.Bundle
-import androidx.fragment.app.Fragment
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.fragment.app.Fragment
+import androidx.fragment.app.activityViewModels
+import com.google.android.material.snackbar.Snackbar
 import id.antasari.kampuscare.R
+import id.antasari.kampuscare.data.preferences.PreferensiAplikasi
+import id.antasari.kampuscare.databinding.FragmentPengaturanBinding
+import id.antasari.kampuscare.viewmodel.CatatanViewModel
 
-// TODO: Rename parameter arguments, choose names that match
-// the fragment initialization parameters, e.g. ARG_ITEM_NUMBER
-private const val ARG_PARAM1 = "param1"
-private const val ARG_PARAM2 = "param2"
+class PengaturanFragment : Fragment() {
 
-/**
- * A simple [Fragment] subclass.
- * Use the [PengaturanFragmen.newInstance] factory method to
- * create an instance of this fragment.
- */
-class PengaturanFragmen : Fragment() {
-    // TODO: Rename and change types of parameters
-    private var param1: String? = null
-    private var param2: String? = null
+    private var _binding: FragmentPengaturanBinding? = null
+    private val binding get() = _binding!!
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        arguments?.let {
-            param1 = it.getString(ARG_PARAM1)
-            param2 = it.getString(ARG_PARAM2)
+    private val viewModel: CatatanViewModel by activityViewModels()
+
+    override fun onCreateView(
+        inflater: LayoutInflater,
+        container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
+        _binding = FragmentPengaturanBinding.inflate(inflater, container, false)
+        return binding.root
+    }
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+
+        // Menampilkan pilihan yang tersimpan (dipulihkan dari SharedPreferences)
+        viewModel.urutan.observe(viewLifecycleOwner) { urutan ->
+            val id = if (urutan == PreferensiAplikasi.TERLAMA) R.id.rbTerlama else R.id.rbTerbaru
+            if (binding.rgUrutan.checkedRadioButtonId != id) binding.rgUrutan.check(id)
+        }
+
+        binding.rgUrutan.setOnCheckedChangeListener { _, checkedId ->
+            val pilihan = if (checkedId == R.id.rbTerlama) {
+                PreferensiAplikasi.TERLAMA
+            } else {
+                PreferensiAplikasi.TERBARU
+            }
+            if (viewModel.urutan.value != pilihan) {
+                viewModel.setUrutan(pilihan)
+                Snackbar.make(binding.root, R.string.pesan_urutan_tersimpan, Snackbar.LENGTH_SHORT).show()
+            }
         }
     }
 
-    override fun onCreateView(
-        inflater: LayoutInflater, container: ViewGroup?,
-        savedInstanceState: Bundle?
-    ): View? {
-        // Inflate the layout for this fragment
-        return inflater.inflate(R.layout.fragment_pengaturan, container, false)
-    }
-
-    companion object {
-        /**
-         * Use this factory method to create a new instance of
-         * this fragment using the provided parameters.
-         *
-         * @param param1 Parameter 1.
-         * @param param2 Parameter 2.
-         * @return A new instance of fragment PengaturanFragmen.
-         */
-        // TODO: Rename and change types and number of parameters
-        @JvmStatic
-        fun newInstance(param1: String, param2: String) =
-            PengaturanFragmen().apply {
-                arguments = Bundle().apply {
-                    putString(ARG_PARAM1, param1)
-                    putString(ARG_PARAM2, param2)
-                }
-            }
+    override fun onDestroyView() {
+        super.onDestroyView()
+        _binding = null
     }
 }
